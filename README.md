@@ -19,16 +19,6 @@ ESPHome firmware project for the ONX2424G013 round knob display. It uses an ESP3
 
 The main configuration is [ONX2424G013.yaml](ONX2424G013.yaml). The target hardware uses an ESP32-S3 with 16 MB flash, Octal PSRAM, and a GC9A01A round display; use this firmware only with compatible ONX2424G013 hardware.
 
-## What's new in v1.1.0
-
-Compared with v1.0.1, this version fixes the "Refresh Entity List" hang and crash on Home Assistant instances with many entities, and improves compatibility with recent ESPHome releases:
-
-- Fetches only supported Home Assistant entities through one `render_template` WebSocket subscription, then unsubscribes after the response. Weather entities appear first; the list is limited to 200 entries and the response to 128 KB.
-- Moves entity parsing and select-option updates to the main loop, keeping large responses from blocking the WebSocket task or exhausting memory.
-- Truncates entity names at UTF-8 character boundaries to prevent invalid select options and repeated Home Assistant API disconnections.
-- Applies the ESPHome API large-message batching fix during code generation for both PlatformIO and native ESP-IDF builds.
-- Updates select and IP address calls for ESPHome 2026.8+ compatibility. Builds have been verified with ESPHome 2026.6.3 and 2026.10.1.
-
 ## Home Assistant setup
 
 To control entities, enable **"Allow the device to perform Home Assistant actions"** in the device's ESPHome integration options (Settings → Devices & Services → ESPHome → your ONX2424G013 device → Configure). Otherwise, Home Assistant rejects actions such as `light.toggle` and `switch.toggle` even when knob presses appear on the display.
@@ -42,9 +32,9 @@ The display does not download the full Home Assistant entity registry. Instead i
 
 ## Requirements
 
-Build this project with **ESPHome 2026.6.3** or newer. Both the 2026.6.x line and ESPHome 2026.8+ are supported (tested against 2026.10.1). Docker is recommended to keep ESPHome, PlatformIO, and ESP-IDF versions consistent.
+Build this project with **ESPHome 2026.10.1**. Docker is recommended to keep ESPHome, PlatformIO, and ESP-IDF versions consistent.
 
-- Docker, or a local Python environment with `esphome==2026.6.3`
+- Docker, or a local Python environment with `esphome==2026.10.1`
 - Network access for the first build to download dependencies
 - A data-capable USB cable for serial flashing
 
@@ -65,20 +55,20 @@ Linux/macOS:
 docker run --rm \
   -v "$PWD":/config \
   -w /config \
-  ghcr.io/esphome/esphome:2026.6.3 \
+  ghcr.io/esphome/esphome:2026.10.1 \
   compile ONX2424G013.yaml
 ```
 
 Windows PowerShell:
 
 ```powershell
-docker run --rm -v "${PWD}:/config" -w /config ghcr.io/esphome/esphome:2026.6.3 compile ONX2424G013.yaml
+docker run --rm -v "${PWD}:/config" -w /config ghcr.io/esphome/esphome:2026.10.1 compile ONX2424G013.yaml
 ```
 
 ### Local ESPHome
 
 ```bash
-python -m pip install "esphome==2026.6.3"
+python -m pip install "esphome==2026.10.1"
 esphome version
 esphome compile ONX2424G013.yaml
 ```
@@ -98,7 +88,7 @@ docker run --rm \
   --device=/dev/ttyACM0 \
   -v "$PWD":/config \
   -w /config \
-  ghcr.io/esphome/esphome:2026.6.3 \
+  ghcr.io/esphome/esphome:2026.10.1 \
   run --device /dev/ttyACM0 ONX2424G013.yaml
 ```
 
@@ -106,7 +96,7 @@ Replace `/dev/ttyACM0` with the serial port of your device. If the device does n
 
 ### Local ESPHome CLI
 
-If you installed `esphome==2026.6.3` locally as described above, connect the device and run the following command. It compiles the firmware when needed and uploads it. When prompted, select the corresponding serial port, for example `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux, or `COM3` on Windows:
+If you installed `esphome==2026.10.1` locally as described above, connect the device and run the following command. It compiles the firmware when needed and uploads it. When prompted, select the corresponding serial port, for example `/dev/ttyACM0` or `/dev/ttyUSB0` on Linux, or `COM3` on Windows:
 
 ```bash
 esphome run ONX2424G013.yaml
@@ -123,7 +113,7 @@ esphome run --device /dev/ttyACM0 ONX2424G013.yaml
 For browser flashing, open [ESPHome Web](https://web.esphome.io/) in Chrome or Edge, connect the device, and select a factory firmware file. This method requires a Chromium-based browser with Web Serial support, but does not require a local ESPHome installation.
 
 - **Build from source:** select `.esphome/build/onx2424g013/.pioenvs/onx2424g013/firmware.factory.bin` after compiling the repository.
-- **No local build:** download the factory image from the [v1.1.0 release](https://github.com/OpenNextion/OpenNextion-Example-ESPHome_KNOB_Control/releases/tag/v1.1.0) and select it in ESPHome Web.
+- **No local build:** download the factory image from the [latest release](https://github.com/OpenNextion/OpenNextion-Example-ESPHome_KNOB_Control/releases/latest) and select it in ESPHome Web.
 
 ## User manual
 

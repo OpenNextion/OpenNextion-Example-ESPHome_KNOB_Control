@@ -19,16 +19,6 @@
 
 主要配置入口为 [ONX2424G013.yaml](ONX2424G013.yaml)。硬件配置为 ESP32-S3、16 MB Flash、Octal PSRAM 和 GC9A01A 圆形显示屏；请仅在兼容的 ONX2424G013 硬件上使用。
 
-## v1.1.0 更新内容
-
-相较于 v1.0.1，此版本修复了 Home Assistant 实体较多时“刷新实体列表”卡住或崩溃的问题，并改进了对新版 ESPHome 的兼容性：
-
-- 通过一次 `render_template` WebSocket 订阅获取受支持的实体，收到结果后取消订阅。天气实体排在前面；列表最多 200 项，响应上限为 128 KB。
-- 在主循环中解析实体并更新下拉选项，避免大响应阻塞 WebSocket 任务或耗尽内存。
-- 按 UTF-8 字符边界截断实体名称，避免无效选项导致 Home Assistant API 反复断开连接。
-- 在代码生成阶段自动应用 ESPHome API 大消息分包修复，适用于 PlatformIO 和原生 ESP-IDF 构建。
-- 更新 Select 和 IP 地址相关 API 调用，兼容 ESPHome 2026.8 及后续版本。已使用 ESPHome 2026.6.3 和 2026.10.1 验证编译。
-
 ## Home Assistant 设置
 
 若要控制实体，请在该设备的 ESPHome 集成选项中启用 **“允许设备执行 Home Assistant 操作”**（设置 → 设备与服务 → ESPHome → 对应的 ONX2424G013 设备 → 配置）。否则，即使屏幕响应了旋钮按压，Home Assistant 仍会拒绝 `light.toggle`、`switch.toggle` 等操作。
@@ -42,9 +32,9 @@
 
 ## 环境要求
 
-本项目支持 **ESPHome 2026.6.3** 及更新版本，包括 2026.8 及后续的原生构建系统；已验证 ESPHome 2026.6.3 和 2026.10.1。推荐使用 Docker，保持 ESPHome、PlatformIO 或 ESP-IDF 版本一致。
+请使用 **ESPHome 2026.10.1** 编译本项目。推荐使用 Docker，保持 ESPHome、PlatformIO 或 ESP-IDF 版本一致。
 
-- Docker（推荐），或安装了 `esphome==2026.6.3` 的 Python 环境
+- Docker（推荐），或安装了 `esphome==2026.10.1` 的 Python 环境
 - 首次编译需联网下载 ESP-IDF/PlatformIO 依赖
 - 用于烧录的 USB 数据线（仅充电线无法烧录）
 
@@ -65,20 +55,20 @@ Linux/macOS：
 docker run --rm \
   -v "$PWD":/config \
   -w /config \
-  ghcr.io/esphome/esphome:2026.6.3 \
+  ghcr.io/esphome/esphome:2026.10.1 \
   compile ONX2424G013.yaml
 ```
 
 Windows PowerShell：
 
 ```powershell
-docker run --rm -v "${PWD}:/config" -w /config ghcr.io/esphome/esphome:2026.6.3 compile ONX2424G013.yaml
+docker run --rm -v "${PWD}:/config" -w /config ghcr.io/esphome/esphome:2026.10.1 compile ONX2424G013.yaml
 ```
 
 ### 使用本机 ESPHome
 
 ```bash
-python -m pip install "esphome==2026.6.3"
+python -m pip install "esphome==2026.10.1"
 esphome version
 esphome compile ONX2424G013.yaml
 ```
@@ -98,7 +88,7 @@ docker run --rm \
   --device=/dev/ttyACM0 \
   -v "$PWD":/config \
   -w /config \
-  ghcr.io/esphome/esphome:2026.6.3 \
+  ghcr.io/esphome/esphome:2026.10.1 \
   run --device /dev/ttyACM0 ONX2424G013.yaml
 ```
 
@@ -106,7 +96,7 @@ docker run --rm \
 
 ### 本机 ESPHome CLI
 
-如果已按前文安装 `esphome==2026.6.3`，连接设备后执行以下命令。该命令会在需要时编译固件并上传；提示选择串口时，选择设备对应的端口，例如 Linux 的 `/dev/ttyACM0` 或 `/dev/ttyUSB0`、Windows 的 `COM3`：
+如果已按前文安装 `esphome==2026.10.1`，连接设备后执行以下命令。该命令会在需要时编译固件并上传；提示选择串口时，选择设备对应的端口，例如 Linux 的 `/dev/ttyACM0` 或 `/dev/ttyUSB0`、Windows 的 `COM3`：
 
 ```bash
 esphome run ONX2424G013.yaml
@@ -123,7 +113,7 @@ esphome run --device /dev/ttyACM0 ONX2424G013.yaml
 也可在 Chrome 或 Edge 中打开 [ESPHome Web](https://web.esphome.io/)，连接 USB 设备后选择工厂固件文件安装。此方式需要支持 Web Serial 的 Chromium 浏览器，但不需要在本机安装 ESPHome。
 
 - **从源码编译：** 编译仓库后，选择 `.esphome/build/onx2424g013/.pioenvs/onx2424g013/firmware.factory.bin`。
-- **不在本地编译：** 从 [v1.1.0 Release](https://github.com/OpenNextion/OpenNextion-Example-ESPHome_KNOB_Control/releases/tag/v1.1.0) 下载工厂固件，并在 ESPHome Web 中选择该文件。
+- **不在本地编译：** 从[最新 Release](https://github.com/OpenNextion/OpenNextion-Example-ESPHome_KNOB_Control/releases/latest) 下载工厂固件，并在 ESPHome Web 中选择该文件。
 
 ## 使用手册
 
