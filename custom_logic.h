@@ -15,6 +15,8 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "esphome/components/onx_storage/onx_storage.h"
+#include "device_type_select_manager.h"
+#include "cover_config_manager.h"
 
 #ifdef USE_ESP32
 #include "esp_err.h"
@@ -324,6 +326,24 @@ static RamAllocatedPtr<HaEntityOptionArray> staged_standby_weather_config_option
 static std::string cached_provisioning_ap_ssid;
 static uint32_t ha_ws_config_revision = 0;
 static esphome::onx_storage::OnxStorage *normal_ui_storage = nullptr;
+// Runtime HA cover capabilities; these are not persisted with UI settings.
+static std::array<uint32_t, CONFIGURABLE_DEVICE_SLOT_COUNT> cover_supported_features{};
+inline bool cover_supports_position(size_t slot) {
+  return slot < cover_supported_features.size() && (cover_supported_features[slot] & 4u) != 0;
+}
+inline bool cover_zero_is_fully_open(size_t ui_slot) {
+  if (normal_ui_storage == nullptr) return false;
+  const auto &state = normal_ui_storage->get_normal_ui_device_state_record(ui_slot);
+  return (state.flags & esphome::onx_storage::NORMAL_UI_DEVICE_STATE_FLAG_EXTRA3) != 0 &&
+         state.extra_u32[3] == 0;
+}
+inline int cover_position_from_ha(size_t ui_slot, int position) {
+  const int clamped = std::clamp(position, 0, 100);
+  return cover_zero_is_fully_open(ui_slot) ? 100 - clamped : clamped;
+}
+inline int cover_position_to_ha(size_t ui_slot, int position) {
+  return cover_position_from_ha(ui_slot, position);
+}
 
 inline HaEntityOptionArray &ha_entity_option_array(RamAllocatedPtr<HaEntityOptionArray> &storage, const char *label) {
   if (storage == nullptr) {
@@ -380,7 +400,7 @@ struct InferredNormalDeviceConfig {
   uint32_t custom_light_capability_mask{1};
   int color_temperature_min_kelvin{2000};
   int color_temperature_max_kelvin{6000};
-  std::string curtain_position_preset{"100%"};
+  uint8_t cover_fully_open_position{100};
 };
 
 static InferredNormalDeviceConfig device1_inferred_config{};
@@ -2210,11 +2230,14 @@ inline std::string normal_ui_type_from_entity_id(const std::string &entity_id) {
   return domain.empty() ? "switch" : domain;
 }
 
+inline constexpr char COVER_STANDARD_POSITION_OPTION[] = "Cover (Invert position: Disabled)";
+inline constexpr char COVER_INVERTED_POSITION_OPTION[] = "Cover (Invert position: Enabled)";
+
 inline std::string custom_type_from_device1_type_option(const std::string &option) {
   if (option == "Plug") {
     return "plug";
   }
-  if (option == "Cover" || option == "Cover (Preset Off)" || option == "Cover (Preset On)") {
+  if (option == "Cover" || option == COVER_INVERTED_POSITION_OPTION || option == COVER_STANDARD_POSITION_OPTION) {
     return "cover";
   }
   if (option == "Light (On/Off)" || option == "Dimmable Light" ||
@@ -2228,10 +2251,10 @@ inline std::string custom_type_from_device1_type_option(const std::string &optio
 }
 
 inline uint32_t custom_light_capability_mask_from_device1_type_option(const std::string &option) {
-  if (option == "Cover (Preset Off)") {
+  if (option == COVER_INVERTED_POSITION_OPTION) {
     return 0;
   }
-  if (option == "Cover (Preset On)" || option == "Cover") {
+  if (option == COVER_STANDARD_POSITION_OPTION || option == "Cover") {
     return 100;
   }
   if (option == "Dimmable Light") {
@@ -2250,11 +2273,8 @@ inline uint32_t light_type_option_capability_mask(const std::string &option) {
   return custom_light_capability_mask_from_device1_type_option(option);
 }
 
-inline std::string curtain_position_preset_from_custom_config(const std::string &custom_type, uint32_t custom_value) {
-  if (custom_type == "cover") {
-    return custom_value == 0 ? "0%" : "100%";
-  }
-  return "100%";
+inline uint8_t cover_fully_open_position_from_custom_config(const std::string &custom_type, uint32_t custom_value) {
+  return custom_type == "cover" && custom_value == 0 ? 0 : 100;
 }
 
 inline uint32_t get_device_inferred_light_capability_mask(size_t slot) {
@@ -2341,7 +2361,8 @@ inline std::string preferred_device_type_option(size_t slot, const char *const *
   if (domain == "switch") {
     preferred = custom_type == "plug" ? "Plug" : "Switch";
   } else if (domain == "cover") {
-    preferred = cached_device_custom_light_capability_mask(slot) == 0 ? "Cover (Preset Off)" : "Cover (Preset On)";
+    preferred = cached_device_custom_light_capability_mask(slot) == 0 ? COVER_INVERTED_POSITION_OPTION
+                                                                       : COVER_STANDARD_POSITION_OPTION;
   } else if (domain == "light") {
     preferred = light_type_option_from_custom_mask(cached_device_custom_light_capability_mask(slot));
   } else if (domain == "automation") {
@@ -2372,8 +2393,8 @@ inline bool apply_device_type_options(size_t slot, esphome::select::Select *my_s
     options[option_count++] = "Switch";
     options[option_count++] = "Plug";
   } else if (domain == "cover") {
-    options[option_count++] = "Cover (Preset Off)";
-    options[option_count++] = "Cover (Preset On)";
+    options[option_count++] = COVER_STANDARD_POSITION_OPTION;
+    options[option_count++] = COVER_INVERTED_POSITION_OPTION;
   } else if (domain == "light") {
     option_count = build_light_type_options(get_device_inferred_light_capability_mask(slot), options, 4);
   } else if (domain == "automation") {
@@ -2465,8 +2486,8 @@ inline InferredNormalDeviceConfig default_device_config_from_entity_id(size_t sl
   config.type = cached_device_custom_type(slot).empty() ? inferred_type : cached_device_custom_type(slot);
   const std::string local_display_name = local_hmi_gpio_switch_display_name_from_entity_id(entity_id);
   config.title = local_display_name.empty() ? entity_id : local_display_name;
-  config.curtain_position_preset =
-      curtain_position_preset_from_custom_config(config.type, cached_device_custom_light_capability_mask(slot));
+  config.cover_fully_open_position =
+      cover_fully_open_position_from_custom_config(config.type, cached_device_custom_light_capability_mask(slot));
   config.custom_type = config.type;
   config.custom_light_capability_mask = cached_device_custom_light_capability_mask(slot);
   config.inferred_light_capability_mask = 1;
@@ -2546,7 +2567,7 @@ inline bool persist_device_config_to_normal_ui_storage(size_t slot, const Inferr
       source_config = default_device_config_from_entity_id(source_slot, cached_device_entity_id(source_slot));
     }
 
-    source_config.curtain_position_preset = curtain_position_preset_from_custom_config(
+    source_config.cover_fully_open_position = cover_fully_open_position_from_custom_config(
         source_config.type, source_config.custom_light_capability_mask);
     if (!source_config.valid || source_config.entity_id.empty() || device_count >= devices.size()) {
       continue;
@@ -2569,8 +2590,24 @@ inline bool persist_device_config_to_normal_ui_storage(size_t slot, const Inferr
       continue;
     }
     const InferredNormalDeviceConfig &source_config = compact_configs[ui_slot];
-    normal_ui_storage->set_normal_ui_device_extra_u32(
-        ui_slot, 3, source_config.curtain_position_preset == "100%" ? 100u : 0u);
+    const auto &state = normal_ui_storage->get_normal_ui_device_state_record(ui_slot);
+    const uint32_t previous_open_position = state.extra_u32[3];
+    const uint8_t flags = state.flags;
+    const int raw_position = std::clamp(static_cast<int>(state.extra_u32[1]), 0, 100);
+    const int displayed_position = state.position;
+    if (source_config.type == "cover") {
+      if ((flags & esphome::onx_storage::NORMAL_UI_DEVICE_STATE_FLAG_EXTRA1) != 0) {
+        const int new_position = source_config.cover_fully_open_position == 0 ? 100 - raw_position : raw_position;
+        if (displayed_position != new_position) {
+          normal_ui_storage->set_normal_ui_device_position(ui_slot, static_cast<uint8_t>(new_position));
+        }
+      } else if ((flags & esphome::onx_storage::NORMAL_UI_DEVICE_STATE_FLAG_EXTRA3) != 0 &&
+                 (flags & esphome::onx_storage::NORMAL_UI_DEVICE_STATE_FLAG_POSITION) != 0 &&
+                 previous_open_position != source_config.cover_fully_open_position) {
+        normal_ui_storage->set_normal_ui_device_position(ui_slot, static_cast<uint8_t>(100 - displayed_position));
+      }
+    }
+    normal_ui_storage->set_normal_ui_device_extra_u32(ui_slot, 3, source_config.cover_fully_open_position);
     uint16_t normalized_min = 0;
     uint16_t normalized_max = 0;
     normalize_kelvin_range_for_storage(source_config.color_temperature_min_kelvin,
@@ -2589,24 +2626,6 @@ inline bool persist_device_config_to_normal_ui_storage(size_t slot, const Inferr
     }
   }
 
-  uint16_t normalized_min = 0;
-  uint16_t normalized_max = 0;
-  normalize_kelvin_range_for_storage(config.color_temperature_min_kelvin, config.color_temperature_max_kelvin,
-                                     &normalized_min, &normalized_max);
-  const size_t ui_slot = ui_slots[slot];
-  // ESP_LOGI(TAG,
-  //          "persisted %s normal UI config: source=%s ui_slot=%d device_count=%u title=%s type=%s entity_id=%s "
-  //          "light_capability_mask=%u custom_type=%s custom_light_capability_mask=%u "
-  //          "color_temperature_min_kelvin=%d color_temperature_max_kelvin=%d "
-  //          "normalized_color_temperature_min_kelvin=%u normalized_color_temperature_max_kelvin=%u "
-  //          "curtain_position_preset=%s",
-  //          device_slot_label(slot).c_str(), source,
-  //          ui_slot == static_cast<size_t>(-1) ? -1 : static_cast<int>(ui_slot + 1),
-  //          static_cast<unsigned>(device_count), config.title.c_str(), config.type.c_str(), config.entity_id.c_str(),
-  //          static_cast<unsigned>(config.light_capability_mask), config.custom_type.c_str(),
-  //          static_cast<unsigned>(config.custom_light_capability_mask), config.color_temperature_min_kelvin,
-  //          config.color_temperature_max_kelvin, static_cast<unsigned>(normalized_min),
-  //          static_cast<unsigned>(normalized_max), config.curtain_position_preset.c_str());
   return true;
 }
 
@@ -2660,8 +2679,8 @@ inline bool apply_device_config_to_normal_ui_storage(size_t slot) {
     config.custom_light_capability_mask = cached_device_custom_light_capability_mask(slot);
     config.light_capability_mask = effective_custom_light_capability_mask(
         config.inferred_light_capability_mask, cached_device_custom_light_capability_mask(slot));
-    config.curtain_position_preset =
-        curtain_position_preset_from_custom_config(config.type, cached_device_custom_light_capability_mask(slot));
+    config.cover_fully_open_position =
+        cover_fully_open_position_from_custom_config(config.type, cached_device_custom_light_capability_mask(slot));
     return persist_device_config_to_normal_ui_storage(slot, config, "runtime");
   }
   load_device_config_if_needed(slot);
@@ -2824,12 +2843,13 @@ inline void log_device_config_inferred_from_entity_state(size_t slot, const std:
            "%s inferred config from websocket state: title=%s type=%s storage_type=%s entity_id=%s "
            "light_capability_mask=%u custom_type=%s custom_light_capability_mask=%u "
            "effective_type=%s effective_light_capability_mask=%u "
-           "color_temperature_min_kelvin=%d color_temperature_max_kelvin=%d curtain_position_preset=%s",
+           "color_temperature_min_kelvin=%d color_temperature_max_kelvin=%d cover_fully_open_position=%u",
            device_slot_label(slot).c_str(), title.c_str(), type.c_str(), storage_type.c_str(), entity_id.c_str(),
            static_cast<unsigned>(light_capability_mask), cached_device_custom_type(slot).c_str(),
            static_cast<unsigned>(cached_device_custom_light_capability_mask(slot)), effective_type.c_str(),
            static_cast<unsigned>(effective_light_capability_mask), min_kelvin, max_kelvin,
-           curtain_position_preset_from_custom_config(effective_type, cached_device_custom_light_capability_mask(slot)).c_str());
+           static_cast<unsigned>(cover_fully_open_position_from_custom_config(
+               effective_type, cached_device_custom_light_capability_mask(slot))));
 
   InferredNormalDeviceConfig &config = device_inferred_config(slot);
   config.valid = true;
@@ -2842,8 +2862,8 @@ inline void log_device_config_inferred_from_entity_state(size_t slot, const std:
   config.custom_light_capability_mask = cached_device_custom_light_capability_mask(slot);
   config.color_temperature_min_kelvin = min_kelvin;
   config.color_temperature_max_kelvin = max_kelvin;
-  config.curtain_position_preset =
-      curtain_position_preset_from_custom_config(effective_type, cached_device_custom_light_capability_mask(slot));
+  config.cover_fully_open_position =
+      cover_fully_open_position_from_custom_config(effective_type, cached_device_custom_light_capability_mask(slot));
   persist_device_config_to_normal_ui_storage(slot, config, "websocket");
   persist_device_light_runtime_config(slot, config);
 }
@@ -3071,6 +3091,52 @@ inline void load_device_config_if_needed(size_t slot) {
     device_inferred_config(slot) = {};
   }
 }
+
+inline bool device_type_slot_is_configured(size_t slot) {
+  if (!is_configurable_device_slot(slot)) {
+    return false;
+  }
+  load_device_config_if_needed(slot);
+  return !cached_device_entity_id(slot).empty();
+}
+
+inline bool sync_cover_config_entities(bool reorder = false) {
+  bool has_cover = false;
+  size_t configured_count = 0;
+  for (size_t slot = 0; slot < CONFIGURABLE_DEVICE_SLOT_COUNT; ++slot) {
+    load_device_config_if_needed(slot);
+    if (!cached_device_entity_id(slot).empty()) {
+      configured_count++;
+    }
+    if (cached_device_entity_id(slot).rfind("cover.", 0) == 0) {
+      has_cover = true;
+    }
+  }
+  // Device Config selects occupy 21 through 20 + configured_count.
+  return onx_cover_config::manager().sync(has_cover, 21 + configured_count, reorder);
+}
+
+inline bool cover_control_manual() { return onx_cover_config::manager().manual(); }
+inline int cover_position_step() { return onx_cover_config::manager().position_step(); }
+inline uint32_t cover_operation_timeout_ms() { return onx_cover_config::manager().timeout_ms(); }
+
+inline void save_device_type_option(size_t slot, const char *option) {
+  const std::string selected_option = option;
+  save_device_custom_config(slot, custom_type_from_device1_type_option(selected_option),
+                            custom_light_capability_mask_from_device1_type_option(selected_option));
+}
+
+inline onx_device_type_select::DeviceTypeSelectManager<CONFIGURABLE_DEVICE_SLOT_COUNT> &device_type_select_manager() {
+  static onx_device_type_select::DeviceTypeSelectManager<CONFIGURABLE_DEVICE_SLOT_COUNT> manager(
+      device_type_slot_is_configured, apply_device_type_options, save_device_type_option);
+  return manager;
+}
+
+inline bool sync_device_type_selects() { return device_type_select_manager().sync(); }
+
+inline bool refresh_device_type_select(size_t slot) { return device_type_select_manager().refresh(slot); }
+
+inline void refresh_all_device_type_selects() { device_type_select_manager().refresh_all(); }
 
 inline bool apply_device_light_feedback(size_t slot, JsonObjectConst state_obj, const std::string &entity_id) {
   if (normal_ui_storage == nullptr) {
@@ -5119,46 +5185,6 @@ bool save_entity_config_from_selects(esphome::select::Select *device1_select,
                                                        device9_select, device10_select, standby_weather_select);
 }
 
-bool apply_device1_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(0, my_select);
-}
-
-bool apply_device2_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(1, my_select);
-}
-
-bool apply_device3_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(2, my_select);
-}
-
-bool apply_device4_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(3, my_select);
-}
-
-bool apply_device5_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(4, my_select);
-}
-
-bool apply_device6_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(5, my_select);
-}
-
-bool apply_device7_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(6, my_select);
-}
-
-bool apply_device8_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(7, my_select);
-}
-
-bool apply_device9_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(8, my_select);
-}
-
-bool apply_device10_type_options(esphome::select::Select *my_select) {
-  return custom_logic::apply_device_type_options(9, my_select);
-}
-
 bool update_device1_light_config_from_http_response(const std::string &entity_id, const std::string &body) {
   return custom_logic::update_device_light_config_from_http_response(0, entity_id, body);
 }
@@ -5197,66 +5223,6 @@ bool update_device9_light_config_from_http_response(const std::string &entity_id
 
 bool update_device10_light_config_from_http_response(const std::string &entity_id, const std::string &body) {
   return custom_logic::update_device_light_config_from_http_response(9, entity_id, body);
-}
-
-bool update_device1_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device1_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device2_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device2_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device3_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device3_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device4_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device4_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device5_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device5_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device6_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device6_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device7_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device7_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device8_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device8_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device9_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device9_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
-}
-
-bool update_device10_custom_type_from_option(const std::string &option) {
-  return custom_logic::save_device10_custom_config(
-      custom_logic::custom_type_from_device1_type_option(option),
-      custom_logic::custom_light_capability_mask_from_device1_type_option(option));
 }
 
 bool apply_device1_config_to_normal_ui_storage() {

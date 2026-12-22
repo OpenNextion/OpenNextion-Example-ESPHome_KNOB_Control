@@ -124,8 +124,8 @@ inline const std::array<const char *, 8> &light_attributes() {
   return attrs;
 }
 
-inline const std::array<const char *, 1> &cover_attributes() {
-  static const std::array<const char *, 1> attrs{{"current_position"}};
+inline const std::array<const char *, 2> &cover_attributes() {
+  static const std::array<const char *, 2> attrs{{"current_position", "supported_features"}};
   return attrs;
 }
 
@@ -371,6 +371,11 @@ class DeviceSlotStateUpdater {
       this->apply_hs_color_(value);
     } else if (field == "current_position") {
       this->apply_cover_position_(value);
+    } else if (field == "supported_features" && this->is_cover_()) {
+      const int features = this->parse_int_(value, 0);
+      if (ui_slot < custom_logic::cover_supported_features.size()) {
+        custom_logic::cover_supported_features[ui_slot] = static_cast<uint32_t>(std::max(features, 0));
+      }
     } else if (field == "last_triggered") {
       this->apply_automation_last_triggered_(value);
     } else if (field == "supported_color_modes") {
@@ -598,6 +603,9 @@ class DeviceSlotStateUpdater {
       }
       const uint32_t state_code = custom_logic::curtain_state_code_from_ha_state(state);
       custom_logic::normal_ui_storage->set_normal_ui_device_extra_u32(ui_slot, 2, state_code);
+      if (!custom_logic::cover_supports_position(ui_slot) && (state_code == 1 || state_code == 2)) {
+        custom_logic::normal_ui_storage->set_normal_ui_device_position(ui_slot, state_code == 1 ? 100 : 0);
+      }
       // ESP_LOGI(TAG, "%s cover state stored: ui_slot=%u entity=%s state=%s state_code=%u",
       //          this->slot_label_().c_str(), static_cast<unsigned>(ui_slot + 1), this->entity_id_.c_str(),
       //          state.c_str(), static_cast<unsigned>(state_code));
@@ -709,12 +717,17 @@ class DeviceSlotStateUpdater {
   }
 
   void apply_cover_position_(const std::string &value) {
-    const int position = std::clamp(this->parse_int_(value, -1), 0, 100);
+    const int parsed_position = this->parse_int_(value, -1);
+    if (parsed_position < 0) {
+      return;
+    }
+    const int position = std::clamp(parsed_position, 0, 100);
     const size_t ui_slot = this->ui_slot_();
     if (ui_slot == static_cast<size_t>(-1)) {
       return;
     }
-    custom_logic::normal_ui_storage->set_normal_ui_device_position(ui_slot, static_cast<uint8_t>(position));
+    const int displayed_position = custom_logic::cover_position_from_ha(ui_slot, position);
+    custom_logic::normal_ui_storage->set_normal_ui_device_position(ui_slot, static_cast<uint8_t>(displayed_position));
     custom_logic::normal_ui_storage->set_normal_ui_device_extra_u32(ui_slot, 1, static_cast<uint32_t>(position));
     // ESP_LOGI(TAG, "%s cover position stored: ui_slot=%u entity=%s position=%d", this->slot_label_().c_str(),
     //          static_cast<unsigned>(ui_slot + 1), this->entity_id_.c_str(), position);
@@ -828,6 +841,9 @@ inline void subscribe_entity(esphome::api::APIServer *api_server, size_t slot, c
       subscribe_field(api_server, slot, entity_id, attribute, attribute);
     }
   } else if (has_prefix(entity_id, "cover.")) {
+    if (slot < custom_logic::cover_supported_features.size()) {
+      custom_logic::cover_supported_features[slot] = 0;
+    }
     for (const char *attribute : cover_attributes()) {
       subscribe_field(api_server, slot, entity_id, attribute, attribute);
     }

@@ -1,4 +1,23 @@
 interval:
+  - interval: 100ms
+    then:
+      - lambda: |-
+          if (!id(ui_presenter)->is_normal_mode_active() || id(ui_presenter)->is_standby_active() ||
+              !id(normal_device_detail_active) || id(normal_device_detail_kind) != NORMAL_DEVICE_DETAIL_KIND_CURTAIN ||
+              !id(normal_device_detail_curtain_adjust_active) || id(normal_device_detail_curtain_hold_rotated) ||
+              id(normal_device_detail_curtain_preview_index) != id(normal_device_detail_index)) {
+            return;
+          }
+          const uint32_t timeout_ms = std::max<uint32_t>(custom_logic::cover_operation_timeout_ms(), 1);
+          const uint32_t elapsed_ms = millis() - id(normal_device_detail_curtain_preview_started_ms);
+          const uint32_t remaining_ms = elapsed_ms >= timeout_ms ? 0 : timeout_ms - elapsed_ms;
+          const int countdown_width = static_cast<int>((static_cast<uint64_t>(remaining_ms) * 100U + timeout_ms - 1U) / timeout_ms);
+          lv_obj_set_width(id(normal_curtain_detail_progress_fill), countdown_width);
+          if (countdown_width == 0) {
+            lv_obj_add_flag(id(normal_curtain_detail_progress_fill), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_clear_flag(id(normal_curtain_detail_progress_fill), LV_OBJ_FLAG_HIDDEN);
+          }
   - interval: 1s
     then:
       - lambda: |-

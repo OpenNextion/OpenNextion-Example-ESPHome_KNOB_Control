@@ -1662,14 +1662,16 @@ lvgl:
             pad_all: 0
             scrollable: false
             widgets:
+              # Draw order: background track, preview ring, current ring, target marker.
               - arc:
-                  id: normal_curtain_detail_arc
+                  id: normal_curtain_detail_track_arc
                   x: 0
                   y: 0
                   align: center
                   width: 220
                   height: 220
                   adjustable: false
+                  clickable: false
                   min_value: 0
                   max_value: 100
                   value: 0
@@ -1680,16 +1682,56 @@ lvgl:
                   arc_rounded: true
                   arc_color: 0x404040
                   indicator:
+                    arc_opa: TRANSP
+                  knob:
+                    bg_opa: TRANSP
+              - arc:
+                  id: normal_curtain_detail_delta_arc
+                  x: 0
+                  y: 0
+                  align: center
+                  width: 220
+                  height: 220
+                  adjustable: false
+                  clickable: false
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  start_angle: 0
+                  end_angle: 270
+                  rotation: 135
+                  arc_width: 10
+                  arc_rounded: true
+                  arc_color: 0x000000
+                  arc_opa: TRANSP
+                  indicator:
+                    arc_color: 0x8F7A5D
+                  knob:
+                    bg_opa: TRANSP
+                  hidden: true
+              - arc:
+                  id: normal_curtain_detail_arc
+                  x: 0
+                  y: 0
+                  align: center
+                  width: 220
+                  height: 220
+                  adjustable: false
+                  clickable: false
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  start_angle: 0
+                  end_angle: 270
+                  rotation: 135
+                  arc_width: 10
+                  arc_rounded: true
+                  arc_color: 0x000000
+                  arc_opa: TRANSP
+                  indicator:
                     arc_color: 0xFABC3D
                   knob:
-                    width: 16
-                    height: 16
-                    radius: 8
-                    bg_color: 0xFFFFFF
-                    bg_opa: COVER
-                    border_width: 0
-                    shadow_width: 0
-                    pad_all: 2
+                    bg_opa: TRANSP
               - arc:
                   id: normal_curtain_detail_target_arc
                   x: 0
@@ -1742,6 +1784,13 @@ lvgl:
                   align: top_mid
                   src: normal_device_detail_curtain_x_img
                   hidden: true
+              - image:
+                  id: normal_curtain_detail_press_img
+                  x: 0
+                  y: 37
+                  align: top_mid
+                  src: normal_device_detail_curtain_press_img
+                  hidden: true
               - label:
                   id: normal_curtain_detail_state
                   x: 0
@@ -1750,6 +1799,52 @@ lvgl:
                   text_font: fonts_MiSans_Medium_24
                   text_color: 0xFFFFFF
                   text: "50%"
+              - label:
+                  id: normal_curtain_detail_current
+                  x: 0
+                  y: 151
+                  align: top_mid
+                  width: 160
+                  text_align: CENTER
+                  text_font: fonts_MiSans_Medium_14
+                  text_color: 0xD2D2D2
+                  text: "Current: 50%"
+                  hidden: true
+              - obj:
+                  id: normal_curtain_detail_progress_bg
+                  x: 0
+                  y: 177
+                  align: top_mid
+                  width: 100
+                  height: 3
+                  radius: 2
+                  bg_color: 0x626262
+                  border_width: 0
+                  pad_all: 0
+                  hidden: true
+                  widgets:
+                    - obj:
+                        id: normal_curtain_detail_progress_fill
+                        x: 0
+                        y: 0
+                        align: left_mid
+                        width: 100
+                        height: 3
+                        radius: 2
+                        bg_color: 0xFABC3D
+                        border_width: 0
+                        pad_all: 0
+              - label:
+                  id: normal_curtain_detail_apply_hint
+                  x: 0
+                  y: 192
+                  align: top_mid
+                  width: 180
+                  text_align: CENTER
+                  text_font: fonts_MiSans_Medium_18
+                  text_color: 0xFFFFFF
+                  text: "Press to Apply"
+                  hidden: true
               - image:
                   id: normal_curtain_detail_closing_off
                   x: -45
@@ -1801,6 +1896,86 @@ lvgl:
                   long_mode: dot
                   text_align: CENTER
                   text: "Cover"
+              - obj:
+                  id: normal_curtain_hold_overlay
+                  x: 0
+                  y: 0
+                  width: 240
+                  height: 240
+                  radius: 120
+                  bg_color: 0x202020
+                  border_width: 0
+                  pad_all: 0
+                  clickable: false
+                  scrollable: false
+                  hidden: true
+                  widgets:
+                    - image:
+                        id: normal_curtain_hold_left_selected_background
+                        x: 0
+                        y: 0
+                        src: normal_device_detail_curtain_hold_left_selected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_left_unselected_background
+                        x: 0
+                        y: 0
+                        src: normal_device_detail_curtain_hold_left_unselected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_right_selected_background
+                        x: 0
+                        y: 0
+                        src: normal_device_detail_curtain_hold_right_selected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_right_unselected_background
+                        x: 0
+                        y: 0
+                        src: normal_device_detail_curtain_hold_right_unselected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_close_selected_icon
+                        x: 33
+                        y: 73
+                        src: normal_device_detail_curtain_hold_close_selected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_close_inactive_icon
+                        x: 33
+                        y: 73
+                        src: normal_device_detail_curtain_hold_close_inactive_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_open_selected_icon
+                        x: 147
+                        y: 73
+                        src: normal_device_detail_curtain_hold_open_selected_img
+                        hidden: true
+                    - image:
+                        id: normal_curtain_hold_open_inactive_icon
+                        x: 147
+                        y: 73
+                        src: normal_device_detail_curtain_hold_open_inactive_img
+                        hidden: true
+                    - label:
+                        id: normal_curtain_hold_close_text
+                        x: 13
+                        y: 141
+                        width: 100
+                        text_align: CENTER
+                        text_font: fonts_MiSans_Medium_20
+                        text_color: 0x232323
+                        text: "Close"
+                    - label:
+                        id: normal_curtain_hold_open_text
+                        x: 127
+                        y: 141
+                        width: 100
+                        text_align: CENTER
+                        text_font: fonts_MiSans_Medium_20
+                        text_color: 0x929292
+                        text: "Open"
               - obj:
                   id: normal_curtain_detail_offline_overlay
                   x: 0

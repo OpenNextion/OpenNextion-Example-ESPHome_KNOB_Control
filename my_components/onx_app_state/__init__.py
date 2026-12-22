@@ -5,9 +5,15 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.const import CONF_ID
 from esphome.core import CORE
+from esphome.core.entity_helpers import register_icon
 
 onx_app_state_ns = cg.esphome_ns.namespace("onx_app_state")
 OnxAppState = onx_app_state_ns.class_("OnxAppState", cg.Component)
+
+# Extra entity pointers reserved for Device Config and Cover settings.
+# On ESP32 this uses 4 bytes of RAM per slot; 128 slots use about 512 bytes.
+RUNTIME_SELECT_RESERVE = 128
+RUNTIME_NUMBER_RESERVE = 1
 
 CONFIG_SCHEMA = cv.Schema({
     cv.GenerateID(): cv.declare_id(OnxAppState),
@@ -61,6 +67,16 @@ def _patch_esphome_api_batch() -> None:
 
 
 async def to_code(config):
+    # Device Config selects are registered by custom_logic.h at runtime, so
+    # reserve room in Application's compile-time StaticVector before defines.h
+    # is generated. PlatformIO extra_scripts do not run with the native IDF toolchain.
+    CORE.platform_counts["select"] += RUNTIME_SELECT_RESERVE
+    CORE.platform_counts["number"] += RUNTIME_NUMBER_RESERVE
+    # Runtime Cover entities use the same icon table as YAML-defined entities.
+    cg.add_define("USE_ENTITY_ICON")
+    cg.add_define("ONX_COVER_MODE_ICON_INDEX", register_icon("mdi:gesture-tap"))
+    cg.add_define("ONX_COVER_STEP_ICON_INDEX", register_icon("mdi:percent"))
+    cg.add_define("ONX_COVER_TIMEOUT_ICON_INDEX", register_icon("mdi:timer-outline"))
     try:
         _patch_esphome_api_batch()
     except Exception as err:  # noqa: BLE001 - a patch failure must not break codegen

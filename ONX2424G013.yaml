@@ -33,6 +33,8 @@ preferences:
 # Enable AUTHCODE storage in eFuse via compile flag
 esphome:
   includes:
+    - device_type_select_manager.h
+    - cover_config_manager.h
     - custom_logic.h
     - custom_logic_entity_sub.h
   name: ${project_name}

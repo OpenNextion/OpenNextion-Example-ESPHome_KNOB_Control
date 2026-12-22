@@ -230,19 +230,12 @@ button:
                                                         &id(standby_weather_temperature),
                                                         &id(standby_weather_temperature_unit),
                                                         &id(standby_weather_humidity));
-          if (entity_changed) {
+          const bool type_list_changed = custom_logic::sync_device_type_selects();
+          const bool cover_list_changed = custom_logic::sync_cover_config_entities(type_list_changed);
+          custom_logic::refresh_all_device_type_selects();
+          if (entity_changed || type_list_changed || cover_list_changed) {
             custom_logic::disconnect_all_clients_for_refresh(id(api_server));
           }
-          apply_device1_type_options(id(device1_type));
-          apply_device2_type_options(id(device2_type));
-          apply_device3_type_options(id(device3_type));
-          apply_device4_type_options(id(device4_type));
-          apply_device5_type_options(id(device5_type));
-          apply_device6_type_options(id(device6_type));
-          apply_device7_type_options(id(device7_type));
-          apply_device8_type_options(id(device8_type));
-          apply_device9_type_options(id(device9_type));
-          apply_device10_type_options(id(device10_type));
       - if:
           condition:
             lambda: |-
@@ -273,7 +266,7 @@ button:
                     - lambda: |-
                         if (update_device1_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device1_config).current_option().str()), body)) {
-                          apply_device1_type_options(id(device1_type));
+                          custom_logic::refresh_device_type_select(0);
                         }
                 on_error:
                   then:
@@ -299,7 +292,7 @@ button:
                     - lambda: |-
                         if (update_device2_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device2_config).current_option().str()), body)) {
-                          apply_device2_type_options(id(device2_type));
+                          custom_logic::refresh_device_type_select(1);
                         }
                 on_error:
                   then:
@@ -325,7 +318,7 @@ button:
                     - lambda: |-
                         if (update_device3_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device3_config).current_option().str()), body)) {
-                          apply_device3_type_options(id(device3_type));
+                          custom_logic::refresh_device_type_select(2);
                         }
                 on_error:
                   then:
@@ -351,7 +344,7 @@ button:
                     - lambda: |-
                         if (update_device4_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device4_config).current_option().str()), body)) {
-                          apply_device4_type_options(id(device4_type));
+                          custom_logic::refresh_device_type_select(3);
                         }
                 on_error:
                   then:
@@ -377,7 +370,7 @@ button:
                     - lambda: |-
                         if (update_device5_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device5_config).current_option().str()), body)) {
-                          apply_device5_type_options(id(device5_type));
+                          custom_logic::refresh_device_type_select(4);
                         }
                 on_error:
                   then:
@@ -403,7 +396,7 @@ button:
                     - lambda: |-
                         if (update_device6_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device6_config).current_option().str()), body)) {
-                          apply_device6_type_options(id(device6_type));
+                          custom_logic::refresh_device_type_select(5);
                         }
                 on_error:
                   then:
@@ -429,7 +422,7 @@ button:
                     - lambda: |-
                         if (update_device7_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device7_config).current_option().str()), body)) {
-                          apply_device7_type_options(id(device7_type));
+                          custom_logic::refresh_device_type_select(6);
                         }
                 on_error:
                   then:
@@ -455,7 +448,7 @@ button:
                     - lambda: |-
                         if (update_device8_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device8_config).current_option().str()), body)) {
-                          apply_device8_type_options(id(device8_type));
+                          custom_logic::refresh_device_type_select(7);
                         }
                 on_error:
                   then:
@@ -481,7 +474,7 @@ button:
                     - lambda: |-
                         if (update_device9_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device9_config).current_option().str()), body)) {
-                          apply_device9_type_options(id(device9_type));
+                          custom_logic::refresh_device_type_select(8);
                         }
                 on_error:
                   then:
@@ -507,7 +500,7 @@ button:
                     - lambda: |-
                         if (update_device10_light_config_from_http_response(
                                 extract_entity_id_from_device1_option(id(device10_config).current_option().str()), body)) {
-                          apply_device10_type_options(id(device10_type));
+                          custom_logic::refresh_device_type_select(9);
                         }
                 on_error:
                   then:
@@ -530,22 +523,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device1_type
-    name: 21. Device1 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device1_custom_type_from_option(x);
-          id(device1_type).publish_state(x);
   - id: device2_config
     name: 11. Device2
     platform: template
@@ -558,22 +535,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device2_type
-    name: 22. Device2 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device2_custom_type_from_option(x);
-          id(device2_type).publish_state(x);
   - id: device3_config
     name: 12. Device3
     platform: template
@@ -586,22 +547,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device3_type
-    name: 23. Device3 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device3_custom_type_from_option(x);
-          id(device3_type).publish_state(x);
   - id: device4_config
     name: 13. Device4
     platform: template
@@ -614,22 +559,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device4_type
-    name: 24. Device4 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device4_custom_type_from_option(x);
-          id(device4_type).publish_state(x);
   - id: device5_config
     name: 14. Device5
     platform: template
@@ -642,22 +571,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device5_type
-    name: 25. Device5 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device5_custom_type_from_option(x);
-          id(device5_type).publish_state(x);
   - id: device6_config
     name: 15. Device6
     platform: template
@@ -670,22 +583,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device6_type
-    name: 26. Device6 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device6_custom_type_from_option(x);
-          id(device6_type).publish_state(x);
   - id: device7_config
     name: 16. Device7
     platform: template
@@ -698,22 +595,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device7_type
-    name: 27. Device7 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device7_custom_type_from_option(x);
-          id(device7_type).publish_state(x);
   - id: device8_config
     name: 17. Device8
     platform: template
@@ -726,22 +607,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device8_type
-    name: 28. Device8 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device8_custom_type_from_option(x);
-          id(device8_type).publish_state(x);
   - id: device9_config
     name: 18. Device9
     platform: template
@@ -754,22 +619,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device9_type
-    name: 29. Device9 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device9_custom_type_from_option(x);
-          id(device9_type).publish_state(x);
   - id: device10_config
     name: 19. Device10
     platform: template
@@ -782,22 +631,6 @@ select:
     disabled_by_default: false
     entity_category: config
     icon: mdi:format-list-bulleted
-  - platform: template
-    id: device10_type
-    name: 30. Device10 Config
-    optimistic: false
-    restore_value: true
-    entity_category: config
-    options:
-      - "Switch"
-    initial_option: "Switch"
-    set_action:
-      - logger.log:
-          format: "Chosen option: %s"
-          args: ["x.c_str()"]
-      - lambda: |-
-          update_device10_custom_type_from_option(x);
-          id(device10_type).publish_state(x);
   - id: standby_weather_config
     name: 9. Weather
     platform: template
@@ -1161,10 +994,18 @@ globals:
     type: bool
     restore_value: no
     initial_value: 'false'
-  - id: normal_device_detail_curtain_adjust_pending
+  - id: normal_device_detail_curtain_hold_rotated
     type: bool
     restore_value: no
     initial_value: 'false'
+  - id: normal_device_detail_curtain_preview_index
+    type: int
+    restore_value: no
+    initial_value: '-1'
+  - id: normal_device_detail_curtain_preview_started_ms
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
   - id: normal_settings_selected_index
     type: int
     restore_value: no
@@ -1451,6 +1292,10 @@ image:
     id: normal_device_icon_curtain_open_img
     type: RGB565
     transparency: alpha_channel
+  - file: "./assets/device_list_curtain_partial.svg"
+    id: normal_device_icon_curtain_partial_img
+    type: RGB565
+    transparency: alpha_channel
   - file: "./assets/device_list_curtain_closed.svg"
     id: normal_device_icon_curtain_closed_img
     type: RGB565
@@ -1558,6 +1403,42 @@ image:
     transparency: alpha_channel
   - file: "./assets/curtain_x%.svg"
     id: normal_device_detail_curtain_x_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/curtain_press_to_apply.png"
+    id: normal_device_detail_curtain_press_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/cover_left_selected.svg"
+    id: normal_device_detail_curtain_hold_left_selected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/cover_left_unselected.svg"
+    id: normal_device_detail_curtain_hold_left_unselected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/cover_right_selected.svg"
+    id: normal_device_detail_curtain_hold_right_selected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/cover_right_unselected.svg"
+    id: normal_device_detail_curtain_hold_right_unselected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/curtain_hold_close_selected.svg"
+    id: normal_device_detail_curtain_hold_close_selected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/curtain_hold_close_inactive.svg"
+    id: normal_device_detail_curtain_hold_close_inactive_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/curtain_hold_open_selected.svg"
+    id: normal_device_detail_curtain_hold_open_selected_img
+    type: RGB565
+    transparency: alpha_channel
+  - file: "./assets/curtain_hold_open_inactive.svg"
+    id: normal_device_detail_curtain_hold_open_inactive_img
     type: RGB565
     transparency: alpha_channel
   - file: "./assets/curtain_opening.svg"
