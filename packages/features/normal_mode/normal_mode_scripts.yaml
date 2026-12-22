@@ -205,7 +205,7 @@ script:
               } else if (curtain_position == 0) {
                 lv_img_set_src(w.icon_curtain, id(normal_device_icon_curtain_closed_img));
               } else {
-                lv_img_set_src(w.icon_curtain, id(normal_device_icon_curtain_img));
+                lv_img_set_src(w.icon_curtain, id(normal_device_icon_curtain_partial_img));
               }
             } else {
               lv_img_set_src(w.icon_curtain, id(normal_device_icon_curtain_img));
@@ -819,9 +819,10 @@ script:
             device_title = device_entity_id;
           }
 
-          if (!id(normal_device_detail_curtain_adjust_active)) {
-            const int storage_position = std::clamp((int) id(app_storage)->get_normal_ui_device_position(detail_index), 0, 100);
-            id(normal_device_detail_curtain_feedback_position) = storage_position;
+          const bool adjusting = id(normal_device_detail_curtain_adjust_active);
+          const int storage_position = std::clamp((int) id(app_storage)->get_normal_ui_device_position(detail_index), 0, 100);
+          id(normal_device_detail_curtain_feedback_position) = storage_position;
+          if (!adjusting) {
             id(normal_device_detail_curtain_target_position) = storage_position;
           }
 
@@ -839,63 +840,105 @@ script:
           lv_obj_t *page = id(normal_curtain_page)->obj;
           lv_obj_t *shell = id(normal_curtain_detail_shell);
           lv_obj_t *arc = id(normal_curtain_detail_arc);
+          lv_obj_t *delta_arc = id(normal_curtain_detail_delta_arc);
           lv_obj_t *target_arc = id(normal_curtain_detail_target_arc);
           lv_obj_set_style_bg_color(page, lv_color_hex(0x000000), 0);
           lv_obj_set_style_bg_color(shell, lv_color_hex(0x232323), 0);
           lv_obj_set_style_border_width(shell, 0, 0);
-          lv_arc_set_value(arc, display_position);
+          lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, LV_PART_KNOB);
           const int target_position = std::clamp(id(normal_device_detail_curtain_target_position), 0, 100);
           lv_arc_set_value(target_arc, target_position);
-          set_hidden(id(normal_curtain_detail_target_arc), !id(normal_device_detail_curtain_adjust_active));
+          const int lower_position = std::min(display_position, target_position);
+          const int upper_position = std::max(display_position, target_position);
+          // The current segment is drawn above the preview segment, with no overlapping span.
+          lv_arc_set_value(arc, adjusting ? lower_position : display_position);
+          lv_arc_set_angles(delta_arc, lower_position * 270 / 100, upper_position * 270 / 100);
+          set_hidden(delta_arc, !adjusting || lower_position == upper_position);
+          set_hidden(target_arc, !adjusting);
+          lv_obj_set_style_text_color(id(normal_curtain_detail_state),
+              lv_color_hex(adjusting ? 0xFABC3D : 0xFFFFFF), 0);
 
           set_hidden(id(normal_curtain_detail_0_img), true);
           set_hidden(id(normal_curtain_detail_100_img), true);
           set_hidden(id(normal_curtain_detail_x_img), true);
-          if (display_position <= 0) {
-            set_hidden(id(normal_curtain_detail_0_img), false);
-          } else if (display_position >= 100) {
-            set_hidden(id(normal_curtain_detail_100_img), false);
-          } else {
-            set_hidden(id(normal_curtain_detail_x_img), false);
+          set_hidden(id(normal_curtain_detail_press_img), !adjusting);
+          if (!adjusting) {
+            if (display_position <= 0) {
+              set_hidden(id(normal_curtain_detail_0_img), false);
+            } else if (display_position >= 100) {
+              set_hidden(id(normal_curtain_detail_100_img), false);
+            } else {
+              set_hidden(id(normal_curtain_detail_x_img), false);
+            }
           }
 
           set_hidden(id(normal_curtain_detail_opening_on), true);
-          set_hidden(id(normal_curtain_detail_opening_off), false);
+          set_hidden(id(normal_curtain_detail_opening_off), adjusting);
           set_hidden(id(normal_curtain_detail_pause_on), true);
-          set_hidden(id(normal_curtain_detail_pause_off), false);
+          set_hidden(id(normal_curtain_detail_pause_off), adjusting);
           set_hidden(id(normal_curtain_detail_closing_on), true);
-          set_hidden(id(normal_curtain_detail_closing_off), false);
+          set_hidden(id(normal_curtain_detail_closing_off), adjusting);
 
+          const bool supports_position = custom_logic::cover_supports_position(detail_index);
           std::string state_text = std::to_string(display_position) + "%";
           const uint32_t curtain_state_code = id(app_storage)->get_normal_ui_device_extra_u32(detail_index, 2);
           if (curtain_state_code == 3) {
             state_text = "Opening";
-            set_hidden(id(normal_curtain_detail_opening_on), false);
+            set_hidden(id(normal_curtain_detail_opening_on), adjusting);
             set_hidden(id(normal_curtain_detail_opening_off), true);
-            set_hidden(id(normal_curtain_detail_pause_on), true);
-            set_hidden(id(normal_curtain_detail_pause_off), false);
           } else if (curtain_state_code == 4) {
             state_text = "Closing";
-            set_hidden(id(normal_curtain_detail_closing_on), false);
+            set_hidden(id(normal_curtain_detail_closing_on), adjusting);
             set_hidden(id(normal_curtain_detail_closing_off), true);
-            set_hidden(id(normal_curtain_detail_pause_on), true);
-            set_hidden(id(normal_curtain_detail_pause_off), false);
           } else {
-            set_hidden(id(normal_curtain_detail_pause_on), false);
+            set_hidden(id(normal_curtain_detail_pause_on), adjusting);
             set_hidden(id(normal_curtain_detail_pause_off), true);
           }
-          if (display_position >= 100) {
-            state_text = "Open";
-          } else if (display_position <= 0) {
-            state_text = "Closed";
+          if (curtain_state_code != 3 && curtain_state_code != 4) {
+            if (curtain_state_code == 1 || display_position >= 100) {
+              state_text = "Open";
+            } else if (curtain_state_code == 2 || display_position <= 0) {
+              state_text = "Closed";
+            }
           }
-          if (id(normal_device_detail_curtain_adjust_active) || 
-          (curtain_state_code == 3 || curtain_state_code == 4)) {
-            state_text += " -> " + std::to_string(target_position) + "%";
-          }
-
-          lv_label_set_text(id(normal_curtain_detail_state), state_text.c_str());
+          const std::string center_text = adjusting
+              ? (supports_position ? std::to_string(target_position) + "%"
+                                   : (target_position >= 50 ? "OPEN" : "CLOSE"))
+              : (supports_position ? std::to_string(display_position) + "%" : state_text);
+          lv_label_set_text(id(normal_curtain_detail_state), center_text.c_str());
+          const std::string current_text = std::string("Current: ") +
+              (supports_position ? std::to_string(display_position) + "%" : state_text);
+          lv_label_set_text(id(normal_curtain_detail_current), current_text.c_str());
+          const uint32_t timeout_ms = std::max<uint32_t>(custom_logic::cover_operation_timeout_ms(), 1);
+          const uint32_t elapsed_ms = millis() - id(normal_device_detail_curtain_preview_started_ms);
+          const uint32_t remaining_ms = elapsed_ms >= timeout_ms ? 0 : timeout_ms - elapsed_ms;
+          const int countdown_width = static_cast<int>((static_cast<uint64_t>(remaining_ms) * 100U + timeout_ms - 1U) / timeout_ms);
+          lv_obj_set_width(id(normal_curtain_detail_progress_fill), countdown_width);
+          set_hidden(id(normal_curtain_detail_progress_fill), countdown_width == 0);
+          set_hidden(id(normal_curtain_detail_current), !adjusting);
+          set_hidden(id(normal_curtain_detail_progress_bg), !adjusting || id(normal_device_detail_curtain_hold_rotated));
+          const char *apply_hint = custom_logic::cover_control_manual() ? "Press to Apply" : "Press to Cancel";
+          lv_label_set_text(id(normal_curtain_detail_apply_hint), apply_hint);
+          set_hidden(id(normal_curtain_detail_apply_hint), !adjusting || id(normal_device_detail_curtain_hold_rotated));
           lv_label_set_text(id(normal_curtain_detail_title), device_title.c_str());
+          set_hidden(id(normal_curtain_detail_title), adjusting);
+          const bool holding_cover_rotation = id(normal_device_detail_curtain_hold_rotated);
+          set_hidden(id(normal_curtain_hold_overlay), !holding_cover_rotation);
+          if (holding_cover_rotation) {
+            const bool open_selected = target_position >= 50;
+            set_hidden(id(normal_curtain_hold_left_selected_background), open_selected);
+            set_hidden(id(normal_curtain_hold_left_unselected_background), !open_selected);
+            set_hidden(id(normal_curtain_hold_right_selected_background), !open_selected);
+            set_hidden(id(normal_curtain_hold_right_unselected_background), open_selected);
+            set_hidden(id(normal_curtain_hold_close_selected_icon), open_selected);
+            set_hidden(id(normal_curtain_hold_close_inactive_icon), !open_selected);
+            set_hidden(id(normal_curtain_hold_open_selected_icon), !open_selected);
+            set_hidden(id(normal_curtain_hold_open_inactive_icon), open_selected);
+            lv_obj_set_style_text_color(id(normal_curtain_hold_close_text),
+                lv_color_hex(open_selected ? 0x929292 : 0x232323), 0);
+            lv_obj_set_style_text_color(id(normal_curtain_hold_open_text),
+                lv_color_hex(open_selected ? 0x232323 : 0x929292), 0);
+          }
           const bool is_online = (detail_index >= 0 && detail_index < 10)
                                      ? ((id(normal_device_online_mask) & (1 << detail_index)) != 0)
                                      : true;
@@ -1617,21 +1660,77 @@ script:
               int detail_index = id(normal_device_detail_index);
               if (detail_index < 0) detail_index = 0;
               if (detail_index > 9) detail_index = 9;
-              return !id(ui_presenter)->get_normal_device_entity_id(detail_index).empty();
+              return id(normal_device_detail_online) &&
+                     !id(ui_presenter)->get_normal_device_entity_id(detail_index).empty();
           then:
-            - homeassistant.service:
-                service: cover.set_cover_position
-                data_template:
-                  entity_id: "{{ target_entity_id }}"
-                  position: "{{ target_position }}"
-                variables:
-                  target_entity_id: !lambda |-
-                    int detail_index = id(normal_device_detail_index);
-                    if (detail_index < 0) detail_index = 0;
-                    if (detail_index > 9) detail_index = 9;
-                    return id(ui_presenter)->get_normal_device_entity_id(detail_index);
-                  target_position: !lambda |-
-                    return std::clamp(id(normal_device_detail_curtain_target_position), 0, 100);
+            - if:
+                condition:
+                  lambda: |-
+                    const int index = std::clamp(id(normal_device_detail_index), 0, 9);
+                    return custom_logic::cover_supports_position(index);
+                then:
+                  - homeassistant.service:
+                      service: cover.set_cover_position
+                      data_template:
+                        entity_id: "{{ target_entity_id }}"
+                        position: "{{ target_position }}"
+                      variables:
+                        target_entity_id: !lambda |-
+                          return id(ui_presenter)->get_normal_device_entity_id(
+                              std::clamp(id(normal_device_detail_index), 0, 9));
+                        target_position: !lambda |-
+                          const size_t index = static_cast<size_t>(std::clamp(id(normal_device_detail_index), 0, 9));
+                          return custom_logic::cover_position_to_ha(
+                              index, id(normal_device_detail_curtain_target_position));
+                else:
+                  - if:
+                      condition:
+                        lambda: |-
+                          return id(normal_device_detail_curtain_target_position) >= 50;
+                      then:
+                        - homeassistant.service:
+                            service: cover.open_cover
+                            data_template:
+                              entity_id: "{{ target_entity_id }}"
+                            variables:
+                              target_entity_id: !lambda |-
+                                return id(ui_presenter)->get_normal_device_entity_id(
+                                    std::clamp(id(normal_device_detail_index), 0, 9));
+                      else:
+                        - homeassistant.service:
+                            service: cover.close_cover
+                            data_template:
+                              entity_id: "{{ target_entity_id }}"
+                            variables:
+                              target_entity_id: !lambda |-
+                                return id(ui_presenter)->get_normal_device_entity_id(
+                                    std::clamp(id(normal_device_detail_index), 0, 9));
+
+  - id: cover_preview_timeout
+    mode: restart
+    then:
+      - delay: !lambda |-
+          return custom_logic::cover_operation_timeout_ms();
+      - if:
+          condition:
+            lambda: |-
+              return id(normal_device_detail_active) &&
+                     id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_CURTAIN &&
+                     id(normal_device_detail_curtain_adjust_active) &&
+                     !id(normal_device_detail_curtain_hold_rotated) &&
+                     id(normal_device_detail_curtain_preview_index) == id(normal_device_detail_index);
+          then:
+            - if:
+                condition:
+                  lambda: |-
+                    return id(normal_device_detail_online) &&
+                           !custom_logic::cover_control_manual();
+                then:
+                  - script.execute: commit_normal_curtain_position_detail
+            - lambda: |-
+                id(normal_device_detail_curtain_adjust_active) = false;
+                id(normal_device_detail_curtain_preview_index) = -1;
+            - script.execute: refresh_normal_curtain_detail_page
 
   - id: complete_normal_curtain_motion
     mode: restart
@@ -1794,6 +1893,8 @@ script:
             id(normal_device_detail_curtain_feedback_position) = feedback_position;
             id(normal_device_detail_curtain_target_position) = feedback_position;
             id(normal_device_detail_curtain_adjust_active) = false;
+            id(normal_device_detail_curtain_hold_rotated) = false;
+            id(normal_device_detail_curtain_preview_index) = -1;
             lv_scr_load(id(normal_curtain_page)->obj);
             id(refresh_normal_curtain_detail_page).execute();
             return;
@@ -2078,7 +2179,8 @@ script:
           id(normal_detail_exit_switch_ready) = false;
           id(normal_detail_exit_light_ready) = false;
           id(normal_device_detail_curtain_adjust_active) = false;
-          id(normal_device_detail_curtain_adjust_pending) = false;
+          id(normal_device_detail_curtain_hold_rotated) = false;
+          id(normal_device_detail_curtain_preview_index) = -1;
           id(normal_detail_light_mode_adjusting) = false;
           id(normal_detail_light_mode_rotated) = false;
           id(normal_detail_light_mode) = 0;

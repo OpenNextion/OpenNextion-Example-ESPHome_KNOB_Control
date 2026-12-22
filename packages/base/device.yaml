@@ -21,6 +21,9 @@ esphome:
           restore_device8_config_for_select(id(device8_config), id(api_server));
           restore_device9_config_for_select(id(device9_config), id(api_server));
           restore_device10_config_for_select(id(device10_config), id(api_server));
+          custom_logic::sync_device_type_selects();
+          custom_logic::sync_cover_config_entities();
+          custom_logic::refresh_all_device_type_selects();
           id(normal_device_count) = static_cast<int>(configured_normal_device_count());
           restore_standby_weather_config_for_select(id(standby_weather_config), id(api_server));
           subscribe_device_config_entities_from_selects(id(device1_config), id(device2_config),
@@ -33,16 +36,6 @@ esphome:
                                                         &id(standby_weather_temperature),
                                                         &id(standby_weather_temperature_unit),
                                                         &id(standby_weather_humidity));
-          apply_device1_type_options(id(device1_type));
-          apply_device2_type_options(id(device2_type));
-          apply_device3_type_options(id(device3_type));
-          apply_device4_type_options(id(device4_type));
-          apply_device5_type_options(id(device5_type));
-          apply_device6_type_options(id(device6_type));
-          apply_device7_type_options(id(device7_type));
-          apply_device8_type_options(id(device8_type));
-          apply_device9_type_options(id(device9_type));
-          apply_device10_type_options(id(device10_type));
           id(sleep_mode_enabled).publish_state(id(ui_presenter)->get_sleep_mode_enabled());
           id(sleep_mode_start_time).publish_state(id(ui_presenter)->get_sleep_window_start_time());
           id(sleep_mode_end_time).publish_state(id(ui_presenter)->get_sleep_window_end_time());
