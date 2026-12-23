@@ -3860,6 +3860,20 @@ inline bool is_local_hmi_gpio_switch_entity_id(const std::string &entity_id) {
   return local_hmi_gpio_switch_io_from_entity_id(entity_id) >= 0;
 }
 
+inline bool normal_detail_control_available() {
+  if (!id(normal_device_detail_active) || !id(normal_device_detail_online)) {
+    return false;
+  }
+  const int index = id(normal_device_detail_index);
+  if (index < 0 || index >= static_cast<int>(CONFIGURABLE_DEVICE_SLOT_COUNT)) {
+    return false;
+  }
+  const std::string entity_id = id(ui_presenter).get_normal_device_entity_id(index);
+  const bool local_switch = id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_SWITCH &&
+                            is_local_hmi_gpio_switch_entity_id(entity_id);
+  return local_switch || id(normal_ha_api_connected);
+}
+
 inline bool is_supported_standby_weather_entity_id(const char *entity_id) {
   return entity_id != nullptr && strncmp(entity_id, "weather.", 8) == 0;
 }

@@ -1342,7 +1342,7 @@ script:
               return id(normal_device_detail_active) &&
                      id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_AUTOMATION &&
                      id(normal_device_detail_index) == index &&
-                     id(normal_device_detail_online) &&
+                     custom_logic::normal_detail_control_available() &&
                      !id(detail_long_press_exit_fired) &&
                      entity_id.rfind("automation.", 0) == 0;
           then:
@@ -1384,7 +1384,8 @@ script:
               if (detail_index < 0) detail_index = 0;
               if (detail_index > 9) detail_index = 9;
               const std::string entity_id = id(ui_presenter)->get_normal_device_entity_id(detail_index);
-              return !entity_id.empty() && entity_id.rfind("light.", 0) == 0;
+              return custom_logic::normal_detail_control_available() &&
+                     !entity_id.empty() && entity_id.rfind("light.", 0) == 0;
           then:
             - homeassistant.service:
                 service: light.toggle
@@ -1404,7 +1405,8 @@ script:
                     if (detail_index < 0) detail_index = 0;
                     if (detail_index > 9) detail_index = 9;
                     const std::string entity_id = id(ui_presenter)->get_normal_device_entity_id(detail_index);
-                    return !entity_id.empty() && !is_local_hmi_gpio_switch_entity_id(entity_id);
+                    return custom_logic::normal_detail_control_available() &&
+                           !entity_id.empty() && !is_local_hmi_gpio_switch_entity_id(entity_id);
                 then:
                   - homeassistant.service:
                       service: switch.toggle
@@ -1660,7 +1662,7 @@ script:
               int detail_index = id(normal_device_detail_index);
               if (detail_index < 0) detail_index = 0;
               if (detail_index > 9) detail_index = 9;
-              return id(normal_device_detail_online) &&
+              return custom_logic::normal_detail_control_available() &&
                      !id(ui_presenter)->get_normal_device_entity_id(detail_index).empty();
           then:
             - if:
@@ -1723,7 +1725,7 @@ script:
             - if:
                 condition:
                   lambda: |-
-                    return id(normal_device_detail_online) &&
+                    return custom_logic::normal_detail_control_available() &&
                            !custom_logic::cover_control_manual();
                 then:
                   - script.execute: commit_normal_curtain_position_detail
@@ -1944,6 +1946,7 @@ script:
                      !id(key_long_press_handled) &&
                      id(normal_device_detail_active) &&
                      id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
+                     custom_logic::normal_detail_control_available() &&
                      id(normal_detail_light_mode_count) > 0 &&
                      !id(normal_detail_light_mode_adjusting);
           then:
@@ -1980,7 +1983,8 @@ script:
               int index = detail_index;
               if (index < 0) index = 0;
               if (index > 9) index = 9;
-              return !id(ui_presenter)->get_normal_device_entity_id(index).empty();
+              return id(normal_ha_api_connected) &&
+                     !id(ui_presenter)->get_normal_device_entity_id(index).empty();
           then:
             - if:
                 condition:
@@ -2054,7 +2058,8 @@ script:
               int index = detail_index;
               if (index < 0) index = 0;
               if (index > 9) index = 9;
-              return !id(ui_presenter)->get_normal_device_entity_id(index).empty();
+              return id(normal_ha_api_connected) &&
+                     !id(ui_presenter)->get_normal_device_entity_id(index).empty();
           then:
             - homeassistant.service:
                 service: light.turn_on
@@ -2117,7 +2122,8 @@ script:
               int index = detail_index;
               if (index < 0) index = 0;
               if (index > 9) index = 9;
-              return !id(ui_presenter)->get_normal_device_entity_id(index).empty();
+              return id(normal_ha_api_connected) &&
+                     !id(ui_presenter)->get_normal_device_entity_id(index).empty();
           then:
             - homeassistant.service:
                 service: light.turn_on

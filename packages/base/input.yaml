@@ -41,7 +41,7 @@ binary_sensor:
                 id(normal_device_detail_active) &&
                 id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
                 id(normal_detail_light_mode_count) > 0 &&
-                id(normal_device_detail_online)) {
+                custom_logic::normal_detail_control_available()) {
               id(normal_detail_light_mode_adjusting) = false;
               id(normal_detail_light_mode_rotated) = false;
               id(normal_clear_wifi_allowed) = true;
@@ -57,7 +57,7 @@ binary_sensor:
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
                        id(normal_detail_light_mode_count) > 0 &&
-                       id(normal_device_detail_online);
+                       custom_logic::normal_detail_control_available();
             then:
               - script.execute: refresh_normal_light_detail_page
               - script.execute: enter_normal_light_detail_mode_switching
@@ -142,7 +142,7 @@ binary_sensor:
                           - if:
                               condition:
                                 lambda: |-
-                                  return id(normal_device_detail_online) &&
+                                  return custom_logic::normal_detail_control_available() &&
                                          !id(ui_presenter)->get_normal_device_entity_id(
                                              std::clamp(id(normal_device_detail_index), 0, 9)).empty();
                               then:
@@ -186,7 +186,7 @@ binary_sensor:
                        !id(ui_presenter)->is_standby_active() &&
                        !id(key_long_press_handled) &&
                        id(normal_device_detail_active) &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        (id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_SWITCH ||
                         id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT ||
                         id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_PLUG ||
@@ -789,7 +789,7 @@ sensor:
                        id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() &&
                        !id(standby_wakeup_pending) && id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_CURTAIN &&
-                       id(normal_device_detail_online) && !id(key_btn).state;
+                       custom_logic::normal_detail_control_available() && !id(key_btn).state;
             then:
               - lambda: |-
                   const int index = std::clamp(id(normal_device_detail_index), 0, 9);
@@ -821,7 +821,7 @@ sensor:
                        id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() &&
                        !id(standby_wakeup_pending) && id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_CURTAIN &&
-                       id(normal_device_detail_online) && id(key_btn).state;
+                       custom_logic::normal_detail_control_available() && id(key_btn).state;
             then:
               - lambda: |-
                   id(normal_device_detail_curtain_target_position) = 100;
@@ -839,7 +839,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode_count) > 0 &&
                        id(key_btn).state &&
                        (millis() - id(key_press_started_ms) >= 300);
@@ -875,7 +875,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 1 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_color_temperature();
@@ -923,7 +923,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 2 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_rgb();
@@ -963,7 +963,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 0 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_brightness();
@@ -1176,7 +1176,7 @@ sensor:
                        id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() &&
                        !id(standby_wakeup_pending) && id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_CURTAIN &&
-                       id(normal_device_detail_online) && !id(key_btn).state;
+                       custom_logic::normal_detail_control_available() && !id(key_btn).state;
             then:
               - lambda: |-
                   const int index = std::clamp(id(normal_device_detail_index), 0, 9);
@@ -1208,7 +1208,7 @@ sensor:
                        id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() &&
                        !id(standby_wakeup_pending) && id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_CURTAIN &&
-                       id(normal_device_detail_online) && id(key_btn).state;
+                       custom_logic::normal_detail_control_available() && id(key_btn).state;
             then:
               - lambda: |-
                   id(normal_device_detail_curtain_target_position) = 0;
@@ -1226,7 +1226,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode_count) > 0 &&
                        id(key_btn).state &&
                        (millis() - id(key_press_started_ms) >= 300);
@@ -1262,7 +1262,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 1 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_color_temperature();
@@ -1310,7 +1310,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 2 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_rgb();
@@ -1350,7 +1350,7 @@ sensor:
                        !id(screen_off_state) && id(ui_presenter)->is_normal_mode_active() && !id(ui_presenter)->is_standby_active() && !id(standby_wakeup_pending) &&
                        id(normal_device_detail_active) &&
                        id(normal_device_detail_kind) == NORMAL_DEVICE_DETAIL_KIND_LIGHT &&
-                       id(normal_device_detail_online) &&
+                       custom_logic::normal_detail_control_available() &&
                        id(normal_detail_light_mode) == 0 &&
                        !id(key_btn).state &&
                        id(app_storage)->normal_device_slot(id(normal_device_detail_index)).light().custom_supports_brightness();
