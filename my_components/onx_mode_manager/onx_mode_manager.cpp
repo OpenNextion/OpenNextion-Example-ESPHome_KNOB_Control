@@ -97,12 +97,13 @@ void OnxModeManager::evaluate_runtime_mode_() {
   }
 
   if (this->app_state_->get_current_mode() == onx_app_state::OnxRuntimeMode::MODE_NORMAL &&
-      this->provisioning_mode_enabled_ && this->has_saved_normal_wifi_()) {
-    this->disable_provisioning_mode_();
-    const wifi::WiFiAP saved_sta = wifi::global_wifi_component->get_sta();
-    this->schedule_normal_wifi_connect_(saved_sta.get_ssid().c_str(), saved_sta.get_password().c_str(), true);
-    ESP_LOGI(TAG, "Normal Wi-Fi has been provisioned; AP provisioning is now disabled");
-    return;
+      this->provisioning_mode_enabled_ && wifi::global_wifi_component != nullptr &&
+      wifi::global_wifi_component->is_connected()) {
+    // Captive portal saves credentials and starts the STA connection itself.
+    // WiFiComponent closes the portal and AP after the connection succeeds;
+    // changing Wi-Fi mode here can race its SoftAP channel-switch callback.
+    this->provisioning_mode_enabled_ = false;
+    ESP_LOGI(TAG, "Normal Wi-Fi connected; AP provisioning completed");
   }
 }
 
@@ -325,10 +326,9 @@ void OnxModeManager::apply_wifi_for_mode_(onx_app_state::OnxRuntimeMode mode) {
     target_password = this->normal_wifi_password_;
     if (target_ssid.empty()) {
       if (this->has_saved_normal_wifi_()) {
-        this->disable_provisioning_mode_();
-        const wifi::WiFiAP saved_sta = wifi::global_wifi_component->get_sta();
-        this->schedule_normal_wifi_connect_(saved_sta.get_ssid().c_str(), saved_sta.get_password().c_str(), true);
-        ESP_LOGI(TAG, "Normal mode selected with saved Wi-Fi; AP provisioning disabled");
+        // ESPHome restored these credentials and owns the in-flight connection.
+        // It closes the fallback AP once the STA has connected.
+        ESP_LOGI(TAG, "Normal mode selected with saved Wi-Fi; waiting for ESPHome connection");
         return;
       }
       this->enable_provisioning_mode_();

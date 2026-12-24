@@ -65,6 +65,10 @@ esp32:
   board: esp32-s3-devkitc-1
   variant: esp32s3
   flash_size: 16MB
+  # HTTP OTA streams on loopTask. Keep its task watchdog window longer than
+  # the 15s HTTP network-operation timeout so a slow remote response can fail
+  # cleanly instead of resetting the device mid-download.
+  watchdog_timeout: 30s
   framework:
     type: esp-idf
     components:
